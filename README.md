@@ -1,5 +1,7 @@
 # dsh-plugin-copy-workspace
 
+English | [中文](README.zh.md)
+
 Two session actions for DeepSeek Harness: copy a session into another workspace, and mark a session for deletion (removed from disk the next time DSH starts).
 
 ## What it does

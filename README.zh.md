@@ -1,5 +1,7 @@
 # dsh-plugin-copy-workspace
 
+[English](README.md) | 中文
+
 给 DeepSeek Harness 加两个会话动作：把会话**复制到另一个工作区**，以及把不要的会话**移入待删除**（关掉 DSH 后从磁盘清掉）。
 
 ## 功能
