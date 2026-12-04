@@ -1,0 +1,36 @@
+{
+  "name": "dsh-plugin-copy-workspace",
+  "version": "0.1.0",
+  "description": "把会话已完成的历史复制成另一个工作区里的新会话：会话行右键菜单一项，外加一个工具。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "files": [
+    "lib/index.js",
+    "client/client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg"
+  ],
+  "private": true,
+  "license": "MIT"
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Copy session to workspace",
+    "description": "Adds a row to a session's \"...\" menu: copy the completed history into a new session in another workspace. The original stays untouched."
+  }
+}

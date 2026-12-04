@@ -1,0 +1,4 @@
+# dsh bundle patch: 复制会话到另一个工作区
+- insert:
+    - id: copy-workspace
+      name: 'dsh-plugin-copy-workspace'

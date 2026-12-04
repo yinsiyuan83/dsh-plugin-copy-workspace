@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Copy session to workspace">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#1f6feb"/>
+  <path d="M17 25.5h11.2l3.2 4H47a2.6 2.6 0 0 1 2.6 2.6v12.4A2.6 2.6 0 0 1 47 47.1H17a2.6 2.6 0 0 1-2.6-2.6V28.1a2.6 2.6 0 0 1 2.6-2.6z" fill="#ffffff" opacity="0.94"/>
+  <path d="M32.5 37.6h9.6m0 0-3.9-3.9m3.9 3.9-3.9 3.9" fill="none" stroke="#1f6feb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="27.4" cy="37.6" r="2.2" fill="#1f6feb" opacity="0.85"/>
+</svg>

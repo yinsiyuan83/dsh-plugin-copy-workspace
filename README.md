@@ -1,0 +1,46 @@
+# dsh-plugin-copy-workspace
+
+Two session actions for DeepSeek Harness: copy a session into another workspace, and mark a session for deletion (removed from disk the next time DSH starts).
+
+## What it does
+
+- Adds "Copy to workspace…" to a session row's "…" menu. Pick a target workspace, the completed history goes along as a new session. The original stays untouched.
+- The copy's title becomes "原题（副本）", so the two are easy to tell apart.
+- Adds a "×" to the session row on hover. Confirming archives the session immediately and writes its id to a pending list; the next DSH start deletes the directory.
+- Both actions go through plugin-owned HTTP routes (`/api/plugin/copy-workspace/copy`, `/delete`). No command events in the session log, no reordering of the source row.
+- Ships a `copy_session_to_workspace` tool so the agent can do the same.
+
+## Install
+
+Add the package to the profile and one row to its `cordis.patch.yml`:
+
+```yaml
+- insert:
+    - id: copy-workspace
+      name: 'dsh-plugin-copy-workspace'
+```
+
+Restart once. After that, front-end changes show up on page refresh; host changes still need a restart.
+
+## Why copy instead of move
+
+A session's workspace is fixed by the working directory recorded when it was created. That directory is also the write-sandbox boundary, the on-disk location of the log, and the scope for cross-session queries. There is no "move" operation because moving would change the permission boundary of a transcript that already happened.
+
+This plugin sidesteps that by creating a new session: the history is carried over as a seed, and the new session's directory is the target workspace. The id changes, and absolute paths inside the old history stay as they were.
+
+## Known limits
+
+- Old absolute paths are preserved; a path mentioned in the conversation does not follow the new workspace.
+- Each copy starts a live agent that stays in memory until restart.
+- Deletion is permanent and only runs at startup; a session still alive at that moment is skipped until the next start.
+- Only the last completed turn is copied.
+
+## Layout
+
+```
+lib/index.js      host: copy, delete marking, startup cleanup, HTTP routes, tool
+client/client.js  page: menu row, row "×", confirm dialog (plain React, no build)
+cordis.patch.yml  plugin row
+locale/           display metadata
+icon.svg          plugin icon
+```
