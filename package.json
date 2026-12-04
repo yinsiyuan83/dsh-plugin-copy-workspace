@@ -29,8 +29,34 @@
     "client/client.js",
     "cordis.patch.yml",
     "locale",
-    "icon.svg"
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
   ],
-  "private": true,
-  "license": "MIT"
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "session",
+    "workspace",
+    "中文"
+  ],
+  "license": "MIT",
+  "author": "yinsiyuan83",
+  "homepage": "https://github.com/yinsiyuan83/dsh-plugin-copy-workspace",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yinsiyuan83/dsh-plugin-copy-workspace.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yinsiyuan83/dsh-plugin-copy-workspace/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

@@ -15,7 +15,15 @@
 
 ## 安装
 
-放进 profile 依赖（本地目录即可），在 profile 的 `cordis.patch.yml` 加一行：
+已发布到 npm：[`dsh-plugin-copy-workspace`](https://www.npmjs.com/package/dsh-plugin-copy-workspace)。
+
+在 DSH 的插件管理里输入包名安装，或者手动：
+
+```bash
+npm i dsh-plugin-copy-workspace
+```
+
+再在 profile 的 `cordis.patch.yml` 加一行：
 
 ```yaml
 - insert:

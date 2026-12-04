@@ -15,7 +15,15 @@ Two session actions for DeepSeek Harness: copy a session into another workspace,
 
 ## Install
 
-Add the package to the profile and one row to its `cordis.patch.yml`:
+Published on npm: [`dsh-plugin-copy-workspace`](https://www.npmjs.com/package/dsh-plugin-copy-workspace).
+
+Install it from the DSH plugin manager by package name, or manually:
+
+```bash
+npm i dsh-plugin-copy-workspace
+```
+
+Then add one row to the profile's `cordis.patch.yml`:
 
 ```yaml
 - insert:
