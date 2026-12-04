@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-copy-workspace",
-  "version": "0.1.0",
-  "description": "把会话已完成的历史复制成另一个工作区里的新会话：会话行右键菜单一项，外加一个工具。",
+  "version": "0.2.0",
+  "description": "在 DSH 里把会话复制到另一个工作区，并把不要的会话移入待删除队列，关掉 DSH 后清理。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

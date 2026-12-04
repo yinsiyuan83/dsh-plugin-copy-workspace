@@ -11,8 +11,11 @@ window.__ModuleLoader__.load({
 
 		const COPY_ROUTE = "/api/plugin/copy-workspace/copy";
 		const DELETE_ROUTE = "/api/plugin/copy-workspace/delete";
+		const PENDING_ROUTE = "/api/plugin/copy-workspace/pending";
+		const UNCANCEL_ROUTE = "/api/plugin/copy-workspace/uncancel";
 		const MENU_SLOT = "sidebar.workspaces.session.menu.item";
 		const ROW_SLOT = "sidebar.workspaces.session.row.action";
+		const FOOTER_SLOT = "sidebar.footer.action";
 		const OVERLAY_SLOT = "shell.overlay";
 
 		const LABEL = "复制到工作区…";
@@ -28,6 +31,11 @@ window.__ModuleLoader__.load({
 		const DELETE_CONFIRM = "移入待删除";
 		const DELETE_DONE = "已加入待删除，关掉 DSH 后清理";
 		const DELETE_TIP = "移入待删除（关闭 DSH 后从磁盘删除）";
+
+		const QUEUE_TITLE = "待删除的会话";
+		const QUEUE_HINT = "这些会话已经归档。关掉 DSH 后，下次启动时从磁盘删除。点「恢复」会把它移出队列并解除归档。";
+		const QUEUE_EMPTY = "队列是空的。用会话行尾的「×」把不要的会话移进来。";
+		const QUEUE_TIP = "待删除的会话";
 
 		const CSS = [
 			".cws-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:4px 7px;",
@@ -62,6 +70,11 @@ window.__ModuleLoader__.load({
 			".cws-row:disabled{opacity:.5;cursor:default;}",
 			".cws-row-title{font-size:13px;line-height:1.35;}",
 			".cws-row-path{font-size:11px;line-height:1.35;color:var(--dsw-alias-label-secondary,#9a9a9a);word-break:break-all;}",
+			".cws-queue-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;}",
+			".cws-queue-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));}",
+			".cws-queue-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;}",
+			".cws-queue-text .cws-row-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+			".cws-queue-confirm{display:flex;gap:6px;flex:none;}",
 			".cws-empty{margin:0;padding:4px 18px 14px;font-size:12px;color:var(--dsw-alias-label-secondary,#9a9a9a);}",
 			".cws-error{padding:0 18px 10px;font-size:12px;line-height:1.45;color:var(--dsw-alias-state-error-primary,#e5534b);}",
 			".cws-done{padding:0 18px 10px;font-size:12px;line-height:1.45;color:var(--dsw-alias-state-success-primary,#3fb950);}",
@@ -90,7 +103,18 @@ window.__ModuleLoader__.load({
 
 		function apply(ctx) {
 			/* 弹窗状态：mode 为 null 时不动。菜单项/行按钮写，浮层里的对话框读。 */
-			let state = { mode: null, sessionId: null, title: "", targets: [], busy: false, error: null, done: null };
+			let state = {
+				mode: null,
+				sessionId: null,
+				title: "",
+				targets: [],
+				items: [],
+				confirmId: null,
+				loading: false,
+				busy: false,
+				error: null,
+				done: null,
+			};
 			const listeners = new Set();
 			const set = (patch) => {
 				state = { ...state, ...patch };
@@ -164,9 +188,62 @@ window.__ModuleLoader__.load({
 				}
 			};
 
+			/* 打开待删除队列，拉一次清单。走 POST：/api 通道对 GET 回空响应。 */
+			const openQueue = async () => {
+				set({ mode: "queue", items: [], confirmId: null, loading: true, error: null, done: null, busy: false });
+				try {
+					const payload = await post(PENDING_ROUTE, {});
+					set({ items: Array.isArray(payload.items) ? payload.items : [], loading: false });
+				} catch (error) {
+					set({ loading: false, error: String((error && error.message) || error) });
+				}
+			};
+
+			/* 把一条移出队列，顺便解除归档。 */
+			const runUncancel = async (sessionId) => {
+				set({ error: null });
+				try {
+					await post(UNCANCEL_ROUTE, { sessionId });
+					set({
+						confirmId: null,
+						items: state.items.filter((item) => item.sessionId !== sessionId),
+					});
+				} catch (error) {
+					set({ error: String((error && error.message) || error) });
+				}
+			};
+
 			ctx.effect(() => {
 				ensureStyles();
 			}, "copy-workspace: styles");
+
+			/* 侧栏底部：待删除队列的入口。 */
+			ctx.slots.inject(FOOTER_SLOT, () =>
+				ctx.slots.register({ name: FOOTER_SLOT, id: "copy-workspace-queue", order: 100 }, function PendingQueueButton() {
+					return h(
+						"button",
+						{
+							type: "button",
+							className: "cws-row-btn",
+							title: QUEUE_TIP,
+							"aria-label": QUEUE_TIP,
+							onClick: openQueue,
+						},
+						h(
+							"svg",
+							{ viewBox: "0 0 16 16", width: 14, height: 14, "aria-hidden": "true", focusable: "false" },
+							h("path", {
+								d: "M3.2 4.6h9.6M6.4 4.6V3.5c0-.5.4-.9.9-.9h1.4c.5 0 .9.4.9.9v1.1M4.7 4.6l.5 8.1c0 .5.4.9.9.9h3.8c.5 0 .9-.4.9-.9l.5-8.1",
+								fill: "none",
+								stroke: "currentColor",
+								"stroke-width": 1.4,
+								"stroke-linecap": "round",
+								"stroke-linejoin": "round",
+							}),
+						),
+					);
+				}),
+			);
 
 			/* 会话行「...」菜单里的一项。 */
 			ctx.slots.inject(MENU_SLOT, () =>
@@ -294,6 +371,88 @@ window.__ModuleLoader__.load({
 					}, [current.mode]);
 
 					if (current.mode === null) return h("div", { className: "cws-root", style: { display: "none" } });
+
+					if (current.mode === "queue") {
+						const size = (bytes) => (bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(bytes / 1024)) + "KB");
+						return h(
+							"div",
+							{ className: "cws-root" },
+							h(
+								"div",
+								{ className: "cws-backdrop", onClick: close },
+								h(
+									"div",
+									{
+										className: "cws-panel",
+										role: "dialog",
+										"aria-modal": "true",
+										"aria-label": QUEUE_TITLE,
+										onClick: (event) => event.stopPropagation(),
+									},
+									h("div", { className: "cws-head" }, h("div", { className: "cws-title" }, QUEUE_TITLE)),
+									h("div", { className: "cws-hint" }, QUEUE_HINT),
+									current.loading
+										? h("p", { className: "cws-empty" }, "读取中…")
+										: current.items.length === 0
+											? h("p", { className: "cws-empty" }, QUEUE_EMPTY)
+											: h(
+													"div",
+													{ className: "cws-list" },
+													current.items.map((item) =>
+														h(
+															"div",
+															{ key: item.sessionId, className: "cws-queue-row" },
+															h(
+																"div",
+																{ className: "cws-queue-text" },
+																h("span", { className: "cws-row-title" }, item.title || NO_TITLE),
+																h(
+																	"span",
+																	{ className: "cws-row-path" },
+																	[item.workspace, size(item.sizeBytes)].filter(Boolean).join(" · "),
+																),
+															),
+															current.confirmId === item.sessionId
+																? h(
+																		"div",
+																		{ className: "cws-queue-confirm" },
+																		h(
+																			"button",
+																			{
+																				type: "button",
+																				className: "cws-btn",
+																				onClick: () => set({ confirmId: null }),
+																			},
+																			"取消",
+																		),
+																		h(
+																			"button",
+																			{
+																				type: "button",
+																				className: "cws-btn",
+																				onClick: () => runUncancel(item.sessionId),
+																			},
+																			"确认恢复",
+																		),
+																	)
+																: h(
+																		"button",
+																		{
+																			type: "button",
+																			className: "cws-btn",
+																			onClick: () => set({ confirmId: item.sessionId }),
+																		},
+																		"恢复",
+																	),
+														),
+													),
+												),
+									current.error !== null ? h("div", { className: "cws-error" }, current.error) : null,
+									h("div", { className: "cws-foot" }, h("button", { type: "button", className: "cws-btn", onClick: close }, "关闭")),
+								),
+							),
+						);
+					}
 
 					if (current.mode === "delete") {
 						return h(

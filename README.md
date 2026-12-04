@@ -9,7 +9,8 @@ Two session actions for DeepSeek Harness: copy a session into another workspace,
 - Adds "Copy to workspace…" to a session row's "…" menu. Pick a target workspace, the completed history goes along as a new session. The original stays untouched.
 - The copy's title becomes "原题（副本）", so the two are easy to tell apart.
 - Adds a "×" to the session row on hover. Confirming archives the session immediately and writes its id to a pending list; the next DSH start deletes the directory.
-- Both actions go through plugin-owned HTTP routes (`/api/plugin/copy-workspace/copy`, `/delete`). No command events in the session log, no reordering of the source row.
+- Adds a trash button at the sidebar foot, next to Settings. It opens the pending queue: title, workspace, file size. Each row offers "恢复" (restore), which asks for confirmation before removing the id from the queue and unarchiving the session.
+- All actions go through plugin-owned HTTP routes (`/api/plugin/copy-workspace/copy`, `/delete`, `/pending`, `/uncancel`). No command events in the session log, no reordering of the source row.
 - Ships a `copy_session_to_workspace` tool so the agent can do the same.
 
 ## Install
