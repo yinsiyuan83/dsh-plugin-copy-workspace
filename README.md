@@ -51,7 +51,10 @@ This plugin sidesteps that by creating a new session: the history is carried ove
 ```
 lib/index.js      host: copy, delete marking, startup cleanup, HTTP routes, tool
 client/client.js  page: menu row, row "×", confirm dialog (plain React, no build)
+test/             npm test: host routes/copy/cleanup with a fake ctx, dialog flows with a fake React
 cordis.patch.yml  plugin row
 locale/           display metadata
 icon.svg          plugin icon
 ```
+
+Run `npm test` after changing anything (no DSH needed).

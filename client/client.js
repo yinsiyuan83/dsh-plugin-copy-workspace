@@ -112,6 +112,7 @@ window.__ModuleLoader__.load({
 				confirmId: null,
 				loading: false,
 				busy: false,
+				busyId: null,
 				error: null,
 				done: null,
 			};
@@ -125,7 +126,20 @@ window.__ModuleLoader__.load({
 				return () => listeners.delete(listener);
 			};
 
-			const close = () => set({ mode: null, busy: false, error: null, done: null });
+			/* 成功后自动关窗。定时器只留一个，关窗或开新窗时清掉，免得把下一个窗关掉。 */
+			let closeTimer;
+			const close = () => {
+				clearTimeout(closeTimer);
+				closeTimer = undefined;
+				set({ mode: null, busy: false, busyId: null, error: null, done: null });
+			};
+			const scheduleClose = (ms) => {
+				clearTimeout(closeTimer);
+				closeTimer = setTimeout(() => {
+					closeTimer = undefined;
+					close();
+				}, ms);
+			};
 
 			const selectTargets = (items, sessionId) => {
 				const list = Array.isArray(items) ? items : [];
@@ -166,13 +180,15 @@ window.__ModuleLoader__.load({
 
 			const runCopy = async (workspaceId) => {
 				const sessionId = state.sessionId;
-				set({ busy: true, error: null, done: null });
+				set({ busy: true, busyId: workspaceId, error: null, done: null });
 				try {
 					const payload = await post(COPY_ROUTE, { sessionId, workspaceId });
-					set({ busy: false, done: "已复制到「" + payload.workspace + "」" });
-					setTimeout(() => close(), 1200);
+					if (state.mode !== "copy" || state.sessionId !== sessionId) return;
+					set({ busy: false, busyId: null, done: "已复制到「" + payload.workspace + "」" });
+					scheduleClose(1200);
 				} catch (error) {
-					set({ busy: false, error: String((error && error.message) || error) });
+					if (state.mode !== "copy" || state.sessionId !== sessionId) return;
+					set({ busy: false, busyId: null, error: String((error && error.message) || error) });
 				}
 			};
 
@@ -181,35 +197,44 @@ window.__ModuleLoader__.load({
 				set({ busy: true, error: null, done: null });
 				try {
 					await post(DELETE_ROUTE, { sessionId });
+					if (state.mode !== "delete" || state.sessionId !== sessionId) return;
 					set({ busy: false, done: DELETE_DONE });
-					setTimeout(() => close(), 1400);
+					scheduleClose(1400);
 				} catch (error) {
+					if (state.mode !== "delete" || state.sessionId !== sessionId) return;
 					set({ busy: false, error: String((error && error.message) || error) });
 				}
 			};
 
 			/* 打开待删除队列，拉一次清单。走 POST：/api 通道对 GET 回空响应。 */
 			const openQueue = async () => {
-				set({ mode: "queue", items: [], confirmId: null, loading: true, error: null, done: null, busy: false });
+				clearTimeout(closeTimer);
+				closeTimer = undefined;
+				set({ mode: "queue", items: [], confirmId: null, loading: true, error: null, done: null, busy: false, busyId: null });
 				try {
 					const payload = await post(PENDING_ROUTE, {});
+					if (state.mode !== "queue") return;
 					set({ items: Array.isArray(payload.items) ? payload.items : [], loading: false });
 				} catch (error) {
+					if (state.mode !== "queue") return;
 					set({ loading: false, error: String((error && error.message) || error) });
 				}
 			};
 
 			/* 把一条移出队列，顺便解除归档。 */
 			const runUncancel = async (sessionId) => {
-				set({ error: null });
+				set({ error: null, busyId: sessionId });
 				try {
 					await post(UNCANCEL_ROUTE, { sessionId });
+					if (state.mode !== "queue") return;
 					set({
 						confirmId: null,
+						busyId: null,
 						items: state.items.filter((item) => item.sessionId !== sessionId),
 					});
 				} catch (error) {
-					set({ error: String((error && error.message) || error) });
+					if (state.mode !== "queue") return;
+					set({ busyId: null, error: String((error && error.message) || error) });
 				}
 			};
 
@@ -269,6 +294,8 @@ window.__ModuleLoader__.load({
 							hookItems = null;
 						}
 						const open = () => {
+							clearTimeout(closeTimer);
+							closeTimer = undefined;
 							if (typeof closeMenu === "function") {
 								try {
 									closeMenu(false);
@@ -284,6 +311,7 @@ window.__ModuleLoader__.load({
 								title: (props !== undefined && props.displayTitle) || "",
 								targets: selectTargets(items, sessionId),
 								busy: false,
+								busyId: null,
 								error: null,
 								done: null,
 							});
@@ -322,12 +350,15 @@ window.__ModuleLoader__.load({
 				ctx.slots.register({ name: ROW_SLOT, id: "copy-workspace-delete", order: 150 }, function DeleteSessionRowButton(props) {
 					const open = (event) => {
 						if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+						clearTimeout(closeTimer);
+						closeTimer = undefined;
 						set({
 							mode: "delete",
 							sessionId: props === undefined ? undefined : props.sessionId,
 							title: (props !== undefined && props.displayTitle) || "",
 							targets: [],
 							busy: false,
+							busyId: null,
 							error: null,
 							done: null,
 						});
@@ -364,7 +395,7 @@ window.__ModuleLoader__.load({
 					react.useEffect(() => {
 						if (current.mode === null) return undefined;
 						const onKeyDown = (event) => {
-							if (event.key === "Escape") close();
+							if (event.key === "Escape" && !state.busy) close();
 						};
 						document.addEventListener("keydown", onKeyDown, true);
 						return () => document.removeEventListener("keydown", onKeyDown, true);
@@ -373,13 +404,18 @@ window.__ModuleLoader__.load({
 					if (current.mode === null) return h("div", { className: "cws-root", style: { display: "none" } });
 
 					if (current.mode === "queue") {
-						const size = (bytes) => (bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(bytes / 1024)) + "KB");
+						const size = (bytes) =>
+							bytes > 0
+								? bytes >= 1048576
+									? (bytes / 1048576).toFixed(1) + "MB"
+									: Math.max(1, Math.round(bytes / 1024)) + "KB"
+								: "大小未知";
 						return h(
 							"div",
 							{ className: "cws-root" },
 							h(
 								"div",
-								{ className: "cws-backdrop", onClick: close },
+								{ className: "cws-backdrop", onClick: () => { if (!state.busy) close(); } },
 								h(
 									"div",
 									{
@@ -394,7 +430,9 @@ window.__ModuleLoader__.load({
 									current.loading
 										? h("p", { className: "cws-empty" }, "读取中…")
 										: current.items.length === 0
-											? h("p", { className: "cws-empty" }, QUEUE_EMPTY)
+											? current.error === null
+												? h("p", { className: "cws-empty" }, QUEUE_EMPTY)
+												: null
 											: h(
 													"div",
 													{ className: "cws-list" },
@@ -421,6 +459,7 @@ window.__ModuleLoader__.load({
 																			{
 																				type: "button",
 																				className: "cws-btn",
+																				disabled: current.busyId !== null,
 																				onClick: () => set({ confirmId: null }),
 																			},
 																			"取消",
@@ -430,9 +469,10 @@ window.__ModuleLoader__.load({
 																			{
 																				type: "button",
 																				className: "cws-btn",
+																				disabled: current.busyId !== null,
 																				onClick: () => runUncancel(item.sessionId),
 																			},
-																			"确认恢复",
+																			current.busyId === item.sessionId ? "恢复中…" : "确认恢复",
 																		),
 																	)
 																: h(
@@ -440,6 +480,7 @@ window.__ModuleLoader__.load({
 																		{
 																			type: "button",
 																			className: "cws-btn",
+																			disabled: current.busyId !== null,
 																			onClick: () => set({ confirmId: item.sessionId }),
 																		},
 																		"恢复",
@@ -460,7 +501,7 @@ window.__ModuleLoader__.load({
 							{ className: "cws-root" },
 							h(
 								"div",
-								{ className: "cws-backdrop", onClick: close },
+								{ className: "cws-backdrop", onClick: () => { if (!state.busy) close(); } },
 								h(
 									"div",
 									{
@@ -505,7 +546,7 @@ window.__ModuleLoader__.load({
 						{ className: "cws-root" },
 						h(
 							"div",
-							{ className: "cws-backdrop", onClick: close },
+							{ className: "cws-backdrop", onClick: () => { if (!state.busy) close(); } },
 							h(
 								"div",
 								{
@@ -534,10 +575,10 @@ window.__ModuleLoader__.load({
 														key: workspace.id,
 														type: "button",
 														className: "cws-row",
-														disabled: busy,
+														disabled: busy || current.done !== null,
 														onClick: () => runCopy(workspace.id),
 													},
-													h("span", { className: "cws-row-title" }, busy ? BUSY : workspace.title),
+													h("span", { className: "cws-row-title" }, busy && current.busyId === workspace.id ? BUSY : workspace.title),
 													h("span", { className: "cws-row-path" }, workspace.path),
 												),
 											),

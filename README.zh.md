@@ -74,6 +74,7 @@ DSH 里会话属于哪个工作区，由它创建时记录的工作目录决定�
 ```
 lib/index.js      宿主：复制、删除标记、启动清理、HTTP 路由、工具
 client/client.js  页面：会话行菜单项、行尾 ×、确认弹窗（原生 React，无构建）
+test/             自测：假 ctx 跑宿主路由与启动清理，假 React 跑弹窗交互
 cordis.patch.yml  插件行
 locale/           插件管理页显示用的标题和说明
 icon.svg          插件图标
@@ -84,3 +85,4 @@ icon.svg          插件图标
 - 前端是手写的 `window.__ModuleLoader__` 模块，没有构建步骤；改完刷新页面。
 - 宿主是 ESM，改完要重启应用才会重新加载。
 - 两个路由都要挂在 `/api/` 下，且只接受 POST；鉴权由宿主的连接层负责（只放行已登录的 owner）。
+- 改完跑一下 `npm test`（不依赖 DSH，假上下文）。
