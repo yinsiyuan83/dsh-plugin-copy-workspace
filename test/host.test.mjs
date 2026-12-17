@@ -45,6 +45,11 @@ const workspaces = {
 		async attachSession() { throw new Error('workspace attach exploded') },
 		async detachSession() {},
 	},
+	'w-github': {
+		id: 'w-github', title: 'github', path: 'D:\\github', sessionIds: [],
+		async attachSession() {},
+		async detachSession() {},
+	},
 }
 const services = {
 	connection: { fetch: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } } },
@@ -150,6 +155,11 @@ check('copy: seed stops at last completed turn', () => {
 })
 const unknown = await callRoute('/api/plugin/copy-workspace/copy', { sessionId: 'session-1111', workspaceId: 'nope' })
 check('copy: unknown workspace -> 400', () => assert.equal(unknown.status, 400))
+const sameWs = await callRoute('/api/plugin/copy-workspace/copy', { sessionId: 'session-1111', workspaceId: 'w-github' })
+check('copy: owner workspace -> 400', () => {
+	assert.equal(sameWs.status, 400)
+	assert.match(sameWs.json.error, /已经在目标工作区/)
+})
 const broken = await callRoute('/api/plugin/copy-workspace/copy', { sessionId: 'session-1111', workspaceId: 'w-broken' })
 check('attach failure archives the orphan copy', () => {
 	assert.equal(broken.status, 400)
