@@ -13,6 +13,17 @@ Two session actions for DeepSeek Harness: copy a session into another workspace,
 - All actions go through plugin-owned HTTP routes (`/api/plugin/copy-workspace/copy`, `/delete`, `/pending`, `/uncancel`). No command events in the session log, no reordering of the source row.
 - Ships a `copy_session_to_workspace` tool so the agent can do the same.
 
+### Attachment reclaim
+
+Deleting a session also reclaims attachments under `~/.dsh/attachments/v1/objects/...` that no remaining session references anymore:
+
+1. every remaining session log is scanned for attachment content hashes;
+2. unexpired records in `~/.dsh/llm-deepseek/files-v3.json` also count as references (the server can still reuse those uploads);
+3. only objects referenced by neither are deleted. If any log is unreadable or the index is malformed, the whole round is skipped — better to under-delete than to break an image;
+4. objects uploaded within the last hour are left alone; emptied hash buckets are removed too.
+
+It runs after a startup cleanup removed at least one session, or when the previous sweep is more than a day old (at most once a day). The scan reads all session logs (about 60 MB here, ~4 s, in the background at startup).
+
 ## Install
 
 Published on npm: [`dsh-plugin-copy-workspace`](https://www.npmjs.com/package/dsh-plugin-copy-workspace).
@@ -45,6 +56,7 @@ This plugin sidesteps that by creating a new session: the history is carried ove
 - Each copy starts a live agent that stays in memory until restart.
 - Deletion is permanent and only runs at startup; a session still alive at that moment is skipped until the next start.
 - Only the last completed turn is copied.
+- Attachment reclaim is conservative: it skips a round when a log can't be read, keeps uploads the DeepSeek index can still reuse, and leaves objects younger than an hour.
 
 ## Layout
 

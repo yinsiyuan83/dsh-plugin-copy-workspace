@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-copy-workspace",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "在 DSH 里把会话复制到另一个工作区，并把不要的会话移入待删除队列，关掉 DSH 后清理。",
   "type": "module",
   "main": "lib/index.js",

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cws-test-'))
 process.env.DSH_HOME = HOME
@@ -200,6 +201,69 @@ check('cleanup detaches before deleting and clears the archive flag', () => {
 	const detach = calls.detach.slice(detachBefore).find((d) => d.id === 'session-4444')
 	assert.ok(detach && detach.fileExists === true)
 	assert.ok(calls.unarchive.includes('session-4444'))
+})
+
+/* ---- 附件回收：只删没有任何剩余会话引用的对象 ---- */
+const GC_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cws-test-gc-'))
+process.env.DSH_HOME = GC_HOME
+const hex = (c) => c.repeat(64)
+const hRef = hex('a')
+const hPending = hex('b')
+const hOrphan = hex('c')
+const hIndex = hex('d')
+const hExpired = hex('e')
+const hFresh = hex('f')
+const gcObjects = path.join(GC_HOME, 'attachments', 'v1', 'objects')
+const old = new Date(Date.now() - 2 * 3600 * 1000)
+const putObject = (hash, mtime) => {
+	const dir = path.join(gcObjects, hash.slice(0, 2))
+	fs.mkdirSync(dir, { recursive: true })
+	const file = path.join(dir, hash)
+	fs.writeFileSync(file, 'x'.repeat(10))
+	if (mtime !== undefined) fs.utimesSync(file, mtime, mtime)
+}
+for (const hash of [hRef, hPending, hOrphan, hIndex, hExpired]) putObject(hash, old)
+putObject(hFresh)
+fs.writeFileSync(path.join(gcObjects, 'ff', 'readme.txt'), 'not an object')
+const gcSessions = path.join(GC_HOME, 'sessions', '--D-x--')
+fs.mkdirSync(path.join(gcSessions, 'session-live-a'), { recursive: true })
+fs.mkdirSync(path.join(gcSessions, 'session-pending-b'), { recursive: true })
+const writeLog = (id, text) =>
+	fs.writeFileSync(path.join(gcSessions, id, 'session.v4.jsonl.zstd'), zlib.zstdCompressSync(Buffer.from(text)))
+fs.writeFileSync(path.join(gcSessions, 'session-live-a', 'session.v4.jsonl.zstd'), 'not zstd')
+writeLog('session-pending-b', JSON.stringify({ t: 'msg', ref: hPending }))
+fs.mkdirSync(path.join(GC_HOME, 'llm-deepseek'), { recursive: true })
+fs.writeFileSync(
+	path.join(GC_HOME, 'llm-deepseek', 'files-v3.json'),
+	JSON.stringify({
+		formatVersion: 3,
+		records: [
+			{ attachmentId: 'sha256:' + hIndex, expiresAt: Date.now() + 3600 * 1000 },
+			{ attachmentId: 'sha256:' + hExpired, expiresAt: Date.now() - 3600 * 1000 },
+		],
+	}),
+)
+fs.writeFileSync(path.join(GC_HOME, 'copy-workspace-pending.json'), JSON.stringify({ ids: ['session-pending-b'] }))
+pendingInject(ctx)
+await new Promise((r) => setTimeout(r, 100))
+check('attachment sweep aborts when a remaining log is unreadable', () => {
+	assert.equal(fs.existsSync(path.join(gcSessions, 'session-pending-b')), false)
+	assert.ok(fs.existsSync(path.join(gcObjects, hPending.slice(0, 2), hPending)))
+	assert.equal(fs.existsSync(path.join(GC_HOME, 'copy-workspace-gc.json')), false)
+})
+writeLog('session-live-a', JSON.stringify({ t: 'msg', ref: hRef }))
+pendingInject(ctx)
+await new Promise((r) => setTimeout(r, 200))
+check('attachment sweep keeps referenced / indexed / fresh objects, deletes the rest', () => {
+	const exists = (hash) => fs.existsSync(path.join(gcObjects, hash.slice(0, 2), hash))
+	assert.equal(exists(hRef), true)
+	assert.equal(exists(hIndex), true)
+	assert.equal(exists(hFresh), true)
+	assert.equal(exists(hPending), false)
+	assert.equal(exists(hOrphan), false)
+	assert.equal(exists(hExpired), false)
+	assert.ok(fs.existsSync(path.join(gcObjects, 'ff', 'readme.txt')))
+	assert.ok(fs.existsSync(path.join(GC_HOME, 'copy-workspace-gc.json')))
 })
 
 console.log(`host tests: ${passed} passed${process.exitCode ? ', some FAILED' : ''}`)
